@@ -1,39 +1,49 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from app.config import settings
-from app.schemas import ChatRequest, ChatResponse
-from app.ai_engine.provider import generate_reply, ProviderNotConfigured
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
+
+origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins,
+    allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
-@app.get("/")
-async def root():
-    return {"name": settings.app_name, "status": "online", "version": "0.1.0"}
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=12000)
+    conversation_id: str | None = None
 
-@app.get(f"{settings.api_v1_prefix}/status")
+class ChatResponse(BaseModel):
+    status: str
+    reply: str
+    conversation_id: str | None = None
+
+@app.get("/health")
+async def health():
+    # This reports this process only; it does not imply external providers are connected.
+    return {"status": "ok", "service": settings.app_name, "environment": settings.app_env}
+
+@app.get("/api/v1/status")
 async def status():
     return {
         "api": "online",
-        "ai_provider_configured": bool(settings.ai_base_url and settings.ai_api_key and settings.ai_model),
-        "database_configured": bool(settings.database_url),
-        "voice_provider_configured": bool(settings.fish_audio_api_key),
-        "environment": settings.app_env,
+        "ai_provider": "configured" if settings.llm_provider != "none" and settings.llm_api_key else "not_configured",
+        "voice_provider": "not_configured",
+        "database": "not_connected",
+        "automation": "disabled",
     }
 
-@app.post(f"{settings.api_v1_prefix}/chat", response_model=ChatResponse)
-async def chat(body: ChatRequest):
-    try:
-        reply = await generate_reply(body.message)
-        return ChatResponse(status="completed", response=reply, conversation_id=body.conversation_id, provider=settings.ai_provider)
-    except ProviderNotConfigured as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
-    except Exception as exc:
-        # Do not expose provider response bodies, credentials or internal stack traces.
-        raise HTTPException(status_code=502, detail="AI provider request failed. Check server logs.") from exc
+@app.post("/api/v1/chat", response_model=ChatResponse)
+async def chat(payload: ChatRequest):
+    if settings.llm_provider == "none" or not settings.llm_api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="AI provider is not configured. Add provider settings to the backend environment.",
+        )
+    # Provider adapters will be implemented in the next phase. Do not return a fake AI answer.
+    raise HTTPException(status_code=501, detail="Configured provider adapter is not implemented yet.")
