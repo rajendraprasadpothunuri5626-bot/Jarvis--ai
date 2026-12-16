@@ -1,49 +1,38 @@
-# JARVIS — Cloud-first starter
+# JARVIS — Cloud-first MVP
 
-This is the initial, runnable foundation for the JARVIS Android + Web project.
+A practical starter for an Android client, React web console, and FastAPI cloud backend. This is an MVP foundation, not a finished autonomous assistant.
 
-## Components
-- `backend/`: FastAPI service with a real health endpoint and an explicitly unconfigured AI provider boundary.
-- `web/`: React + TypeScript dashboard shell.
-- `android/`: Kotlin + Jetpack Compose Android client.
-- `.github/workflows/`: cloud CI and Android APK build.
-- `docker-compose.yml`: local backend + PostgreSQL development services.
+## Included and working
+- FastAPI health and integration-status endpoints.
+- OpenAI-compatible chat endpoint (set provider key/model/base URL on the server).
+- React web console sends chat requests to the backend.
+- Android Compose chat client sends requests to the backend after you set its HTTPS URL.
+- Docker Compose PostgreSQL development service and GitHub Actions workflows.
 
-## Important status
-The AI, Fish Audio, Cloudflare AI Search, and external automation providers are **not configured**. The app does not pretend those integrations work. Add credentials to the deployment environment, never to source code or the Android app.
+## Not implemented yet
+Fish Audio speech, Cloudflare AI Search, persistent conversation memory, user authentication, database migrations/storage, tool execution, device automation, push notifications, and production monitoring. These are not represented as working.
 
-## First setup
-1. Create a private GitHub repository named `jarvis-ai`.
-2. Upload/push the contents of this folder to its root.
-3. Connect GitHub and Railway in your deployment workflow.
-4. Set backend environment variables from `.env.example` in Railway's private Variables panel.
-5. Deploy the backend; use its `/health` endpoint to verify the service.
-6. GitHub Actions builds a debug APK when changes are pushed to `main`.
+## Deploy backend to Railway
+1. Push this repository to a **private** GitHub repository.
+2. Create a Railway project from that GitHub repository. Set the service root/build configuration to use `backend/Dockerfile` (or use the root `railway.json`).
+3. Add variables: `LLM_API_KEY`, `LLM_BASE_URL` (default `https://api.openai.com/v1`), `LLM_MODEL` (default `gpt-4o-mini`), and `CORS_ORIGINS` (your deployed web origin).
+4. Deploy and check `https://YOUR-DOMAIN/health`.
+5. Never put API keys in GitHub, the Android app, or `VITE_*` variables.
 
-## Backend local development
+## Web console
+Set `VITE_API_BASE_URL` to your HTTPS Railway backend URL, then run `cd web && npm install && npm run build`.
+
+## Android
+Replace `https://YOUR-RAILWAY-DOMAIN.up.railway.app` in `android/app/build.gradle.kts` with your real HTTPS backend URL. Open `android/` in Android Studio and build the app. The GitHub Actions workflow can also build a debug APK.
+
+## Local backend
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+# activate the environment, then:
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
-Open `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/docs`.
 
-## Web local development
-```bash
-cd web
-npm install
-npm run dev
-```
-Set `VITE_API_BASE_URL` to the backend URL when deploying. Do not put secret keys in `VITE_*` variables.
-
-## Android build
-Open `android/` in Android Studio, or use the included GitHub Actions workflow to build a debug APK in the cloud. The workflow artifact is named `jarvis-debug-apk`.
-
-## Deployment notes
-- Configure a persistent PostgreSQL database before enabling durable user memory.
-- Configure HTTPS and authentication before exposing the service publicly.
-- Restrict CORS to the actual web origin.
-- Do not expose `/docs` publicly in production unless protected.
+## Security before public launch
+Add authentication, per-user authorization, rate limiting, request logging with secret redaction, a real database layer, backups, and strict CORS. Do not expose an unauthenticated chat endpoint publicly for production use.
